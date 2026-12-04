@@ -880,7 +880,8 @@ release:
     meson compile -C builddir-release
     meson install -C builddir-release
 win:
-    copy %LIBS_DIR%\\local\\lib\\libdav1d.a %LIBS_DIR%\\local\\lib\\dav1d.lib
+    for /r %LIBS_DIR%\\local\\lib %f in (*dav1d*.*) do copy /y "%f" %LIBS_DIR%\\local\\lib\\dav1d.lib
+
     deactivate
 mac:
     buildOneArch() {
