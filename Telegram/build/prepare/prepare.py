@@ -1515,8 +1515,9 @@ release:
     cmake --build out --config Release --parallel
     cmake --install out --config Release
 """
-
 stage('breakpad', """
+    exit /b 0
+
     git clone https://chromium.googlesource.com/breakpad/breakpad
     cd breakpad
     git checkout dfcb7b6799
