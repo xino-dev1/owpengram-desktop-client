@@ -1215,7 +1215,9 @@ winarm:
     SET "ARCH_PARAM=--arch=aarch64"
 win:
 depends:patches/build_ffmpeg_win.sh
+        sed -i "s/--enable-libdav1d//g" ../patches/build_ffmpeg_win.sh
     bash ../patches/build_ffmpeg_win.sh
+
 mac:
     export PKG_CONFIG_PATH=$USED_PREFIX/lib/pkgconfig
 
