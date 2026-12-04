@@ -880,7 +880,7 @@ release:
     meson compile -C builddir-release
     meson install -C builddir-release
 win:
-    for /r %LIBS_DIR%\\local\\lib %%f in (*dav1d*.*) do copy /y "%%f" %LIBS_DIR%\\local\\lib\\dav1d.lib
+    
 
 
     deactivate
