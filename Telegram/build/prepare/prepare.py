@@ -881,7 +881,7 @@ release:
     meson install -C builddir-release
 win:
     
-
+    copy %LIBS_DIR%\\local\\lib\\libdav1d.a %LIBS_DIR%\\local\\lib\\dav1d.lib
 
     deactivate
 mac:
