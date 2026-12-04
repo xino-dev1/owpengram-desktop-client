@@ -1234,7 +1234,7 @@ mac:
         --disable-network \
         --disable-everything \
         --enable-protocol=file \
-        --enable-libdav1d \
+        \
         --enable-libopenh264 \
         --enable-libopus \
         --enable-libvpx \
