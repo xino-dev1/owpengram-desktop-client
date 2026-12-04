@@ -25,15 +25,27 @@ jobs:
           path: ${{ env.TBUILD }}\owpengram-desktop-client
           submodules: recursive
 
+      - name: Remove libdav1d from ffmpeg scripts.
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path "$env:TBUILD\owpengram-desktop-client" -Recurse -File -Filter "*ffmpeg*" | ForEach-Object {
+            $c = Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue
+            if ($c -and $c -match '--enable-libdav1d') {
+              $c = $c -replace '\s*--enable-libdav1d\s*\\?', ''
+              Set-Content $_.FullName -Value $c -NoNewline
+              Write-Host "Patched: $($_.FullName)"
+            }
+          }
+
       - name: Restore Libraries cache.
         uses: actions/cache@v4
         with:
           path: |
             ${{ env.TBUILD }}\Libraries
             ${{ env.TBUILD }}\ThirdParty
-          key: win-release-libs-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
+          key: win-release-libs-v2-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
           restore-keys: |
-            win-release-libs-v1-
+            win-release-libs-v2-
 
       - name: Build OwpenGram via official script.
         shell: pwsh
