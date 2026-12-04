@@ -25,11 +25,29 @@ jobs:
           path: ${{ env.TBUILD }}\owpengram-desktop-client
           submodules: recursive
 
+      - name: Restore Libraries cache.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.TBUILD }}\Libraries
+            ${{ env.TBUILD }}\ThirdParty
+          key: win-release-libs-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
+          restore-keys: |
+            win-release-libs-v1-
+
       - name: Build OwpenGram via official script.
         shell: pwsh
         run: |
           cd "$env:TBUILD\owpengram-desktop-client"
-          powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -ServerHost "26.150.18.7" -ServerPort 2398 -Configuration Release -NoMonitor
+          try {
+            powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -ServerHost "26.150.18.7" -ServerPort 2398 -Configuration Release -NoMonitor
+          } finally {
+            $prepLog = Get-ChildItem -Path "logs\prepare-*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($prepLog) {
+              Write-Host "=== LAST 50 LINES OF $($prepLog.Name) ===" -ForegroundColor Cyan
+              Get-Content $prepLog.FullName -Tail 50
+            }
+          }
 
       - name: Upload Telegram.exe artifact.
         uses: actions/upload-artifact@v4
