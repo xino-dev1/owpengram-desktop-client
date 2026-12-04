@@ -63,11 +63,10 @@ jobs:
           echo "SDK=$SDK" >> $GITHUB_ENV
 
           sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
-          python -c "import pathlib; [p.write_text(p.read_text(encoding='utf-8', errors='ignore').replace('copy %LIBS_DIR%\\\\local\\\\lib\\\\libdav1d.a %LIBS_DIR%\\\\local\\\\lib\\\\dav1d.lib', 'exit /b 0'), encoding='utf-8') for p in pathlib.Path('Telegram/build/prepare').rglob('*') if p.is_file()]"
 
           echo "$(sha256sum $PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
           echo "$SDK" >> CACHE_KEY.txt
-          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
+          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')-v3" >> $GITHUB_ENV
 
           git config --global user.email "you@example.com"
           git config --global user.name "Sample"
@@ -116,6 +115,7 @@ jobs:
 
       - name: Libraries.
         run: |
+          set "PKG_CONFIG_PATH=/c/Users/runneradmin/TBuild/Libraries/win64/local/lib/pkgconfig:"
           %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat skip-release silent
 
       - name: Free up some disk space.
