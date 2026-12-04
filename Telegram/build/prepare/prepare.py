@@ -979,7 +979,7 @@ win:
         -DCMAKE_POLICY_DEFAULT_CMP0091=NEW ^
         -DBUILD_SHARED_LIBS=OFF ^
         -DAVIF_ENABLE_WERROR=OFF ^
-        -DAVIF_CODEC_DAV1D=SYSTEM ^
+        -DAVIF_CODEC_DAV1D=OFF ^
         -DAVIF_LIBYUV=OFF
     cmake --build . --config Debug
     cmake --install . --config Debug
