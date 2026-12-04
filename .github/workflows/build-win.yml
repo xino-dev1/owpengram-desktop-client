@@ -63,7 +63,7 @@ jobs:
           echo "SDK=$SDK" >> $GITHUB_ENV
 
           sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
-          python -c "import pathlib; [p.write_text(p.read_text(encoding='utf-8').replace('libdav1d.a', 'dav1d.a'), encoding='utf-8') for p in pathlib.Path('Telegram/build/prepare').rglob('*') if p.is_file()]"
+          python -c "import pathlib; [p.write_text(p.read_text(encoding='utf-8').replace('copy %LIBS_DIR%\\\\local\\\\lib\\\\libdav1d.a %LIBS_DIR%\\\\local\\\\lib\\\\dav1d.lib', 'for /r %LIBS_DIR%\\\\local %f in (*dav1d*.a *dav1d*.lib) do copy /y \"%f\" %LIBS_DIR%\\\\local\\\\lib\\\\dav1d.lib'), encoding='utf-8') for p in pathlib.Path('Telegram/build/prepare').rglob('*') if p.is_file()]"
 
           echo "$(sha256sum $PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
           echo "$SDK" >> CACHE_KEY.txt
