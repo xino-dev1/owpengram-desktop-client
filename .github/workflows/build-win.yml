@@ -57,14 +57,15 @@ jobs:
       - name: First set up.
         shell: bash
         run: |
-          DOCPATH=$TBUILD/$REPO_NAME/docs/building-win.md
+          cd "$TBUILD/$REPO_NAME"
+          DOCPATH=docs/building-win.md
           SDK="$(grep "SDK version" $DOCPATH | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
           echo "SDK=$SDK" >> $GITHUB_ENV
 
           sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
-          grep -rl "libdav1d" $TBUILD/$REPO_NAME/Telegram/build/prepare | xargs sed -i 's/libdav1d\.a/dav1d.a/g'
+          python -c "import pathlib; [p.write_text(p.read_text(encoding='utf-8').replace('libdav1d.a', 'dav1d.a'), encoding='utf-8') for p in pathlib.Path('Telegram/build/prepare').rglob('*') if p.is_file()]"
 
-          echo "$(sha256sum $TBUILD/$REPO_NAME/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$(sha256sum $PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
           echo "$SDK" >> CACHE_KEY.txt
           echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
 
