@@ -12,33 +12,46 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Prepare directories.
-        shell: cmd
+      - name: Free disk space & prepare D:\TBuild.
+        shell: pwsh
         run: |
-          mkdir %userprofile%\TBuild\Libraries
-          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
-          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          Remove-Item -Path "C:\Android" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item -Path "C:\Program Files (x86)\Android" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item -Path "C:\ProgramData\Microsoft\VisualStudio\Packages" -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "D:\TBuild\Libraries" | Out-Null
+          cmd /c "mklink /d $env:GITHUB_WORKSPACE\TBuild D:\TBuild"
+          "TBUILD=D:\TBuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-PSDrive C, D
 
       - name: Clone repository.
         uses: actions/checkout@v4
         with:
-          path: ${{ env.TBUILD }}\owpengram-desktop-client
+          path: D:\TBuild\owpengram-desktop-client
           submodules: recursive
+
+      - name: Disable Debug build of Qt to save disk & time.
+        shell: pwsh
+        run: |
+          $prep = "D:\TBuild\owpengram-desktop-client\Telegram\build\prepare\prepare.py"
+          $c = Get-Content $prep -Raw
+          $c = $c -replace 'cmake --build \. --config Debug\r?\n', ''
+          $c = $c -replace 'cmake --install \. --config Debug\r?\n', ''
+          Set-Content $prep -Value $c -NoNewline
 
       - name: Libraries cache.
         uses: actions/cache@v4
         with:
           path: |
-            ${{ env.TBUILD }}\Libraries
-            ${{ env.TBUILD }}\ThirdParty
-          key: win-rel-only-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
+            D:\TBuild\Libraries
+            D:\TBuild\ThirdParty
+          key: win-rel-d-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
           restore-keys: |
-            win-rel-only-v1-
+            win-rel-d-v1-
 
       - name: Build OwpenGram via official script.
         shell: pwsh
         run: |
-          cd "$env:TBUILD\owpengram-desktop-client"
+          cd "D:\TBuild\owpengram-desktop-client"
           try {
             powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -ServerHost "26.150.18.7" -ServerPort 2398 -Configuration Release -NoMonitor
           } finally {
@@ -53,4 +66,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MyTelegram-Windows-x64
-          path: ${{ env.TBUILD }}\owpengram-desktop-client\out\Release\Telegram.exe
+          path: D:\TBuild\owpengram-desktop-client\out\Release\Telegram.exe
