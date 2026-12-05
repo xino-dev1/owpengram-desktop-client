@@ -20,19 +20,19 @@ jobs:
           Remove-Item -Path "C:\ProgramData\Microsoft\VisualStudio\Packages" -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path "D:\TBuild\Libraries" | Out-Null
           cmd /c "mklink /d $env:GITHUB_WORKSPACE\TBuild D:\TBuild"
-          "TBUILD=D:\TBuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TBUILD=$env:GITHUB_WORKSPACE\TBuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Get-PSDrive C, D
 
       - name: Clone repository.
         uses: actions/checkout@v4
         with:
-          path: D:\TBuild\owpengram-desktop-client
+          path: TBuild\owpengram-desktop-client
           submodules: recursive
 
       - name: Disable Debug build of Qt to save disk & time.
         shell: pwsh
         run: |
-          $prep = "D:\TBuild\owpengram-desktop-client\Telegram\build\prepare\prepare.py"
+          $prep = "$env:TBUILD\owpengram-desktop-client\Telegram\build\prepare\prepare.py"
           $c = Get-Content $prep -Raw
           $c = $c -replace 'cmake --build \. --config Debug\r?\n', ''
           $c = $c -replace 'cmake --install \. --config Debug\r?\n', ''
@@ -42,8 +42,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            D:\TBuild\Libraries
-            D:\TBuild\ThirdParty
+            ${{ env.TBUILD }}\Libraries
+            ${{ env.TBUILD }}\ThirdParty
           key: win-rel-d-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
           restore-keys: |
             win-rel-d-v1-
@@ -51,7 +51,7 @@ jobs:
       - name: Build OwpenGram via official script.
         shell: pwsh
         run: |
-          cd "D:\TBuild\owpengram-desktop-client"
+          cd "$env:TBUILD\owpengram-desktop-client"
           try {
             powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -ServerHost "26.150.18.7" -ServerPort 2398 -Configuration Release -NoMonitor
           } finally {
@@ -66,4 +66,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MyTelegram-Windows-x64
-          path: D:\TBuild\owpengram-desktop-client\out\Release\Telegram.exe
+          path: ${{ env.TBUILD }}\owpengram-desktop-client\out\Release\Telegram.exe
