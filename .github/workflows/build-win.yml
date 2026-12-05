@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   windows:
-    name: Windows x64 (Release)
+    name: Windows x64 (Fast Build)
     runs-on: windows-latest
 
     steps:
@@ -21,7 +21,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "D:\TBuild\Libraries" | Out-Null
           New-Item -ItemType Directory -Force -Path "D:\TBuild\Temp" | Out-Null
           cmd /c "mklink /d $env:GITHUB_WORKSPACE\TBuild D:\TBuild"
-          "TBUILD=$env:GITHUB_WORKSPACE\TBuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TBUILD=D:\TBuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TEMP=D:\TBuild\Temp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TMP=D:\TBuild\Temp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Get-PSDrive C, D
@@ -35,7 +35,7 @@ jobs:
       - name: Strip dav1d & switch client build to direct CMake + Ninja.
         shell: pwsh
         run: |
-          cd "$env:TBUILD\owpengram-desktop-client"
+          cd "D:\TBuild\owpengram-desktop-client"
           Get-ChildItem -Recurse -Include "CMakeLists.txt","*.cmake" | ForEach-Object {
             $lines = Get-Content $_.FullName
             if ($lines -match "dav1d") {
@@ -44,7 +44,7 @@ jobs:
             }
           }
           $ps1 = Get-Content "scripts\build-windows.ps1" -Raw
-          $ps1 = $ps1 -replace '\.\\configure\.bat x64 ', 'cmake -G Ninja -B ..\out -S .. -D CMAKE_BUILD_TYPE=$Configuration '
+          $ps1 = $ps1 -replace '\.\\configure\.bat x64 ', 'cmake -G Ninja -B ..\out -S .. -D CMAKE_BUILD_TYPE=$Configuration -D CMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF '
           $ps1 = $ps1 -replace 'msbuild `"[^"]+`" /t:Telegram /p:Configuration=\$Configuration /m /nr:false /v:minimal', 'cmake --build `"$RepoRoot\out`" --target Telegram --config $Configuration'
           Set-Content "scripts\build-windows.ps1" $ps1
 
@@ -65,19 +65,14 @@ jobs:
           OWPENGRAM_BUILD: "0"
           QT: "6.11.2"
         run: |
-          cd "$env:TBUILD\owpengram-desktop-client"
+          cd "D:\TBuild\owpengram-desktop-client"
           try {
-            powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -ServerHost "26.150.18.7" -ServerPort 2398 -Configuration Release -NoMonitor
+            powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -ServerHost "26.150.18.7" -ServerPort 2398 -Configuration Debug -NoMonitor
           } finally {
-            $prepLog = Get-ChildItem -Path "logs\prepare-*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-            if ($prepLog) {
-              Write-Host "=== ERRORS IN $($prepLog.Name) ===" -ForegroundColor Red
-              Get-Content $prepLog.FullName | Select-String -Pattern "error|FAILED|fatal" -Context 2,2 | Select-Object -Last 25
-            }
-            $cfgLog = Get-ChildItem -Path "logs\configure-*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-            if ($cfgLog) {
-              Write-Host "=== $($cfgLog.Name) ===" -ForegroundColor Red
-              Get-Content $cfgLog.FullName -Tail 40
+            $buildLog = Get-ChildItem -Path "logs\build-20*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($buildLog) {
+              Write-Host "=== $($buildLog.Name) ===" -ForegroundColor Red
+              Get-Content $buildLog.FullName -Tail 40
             }
           }
 
@@ -86,8 +81,8 @@ jobs:
         with:
           name: MyTelegram-Windows-x64
           path: |
-            ${{ env.TBUILD }}\owpengram-desktop-client\out\Release\*.exe
-            ${{ env.TBUILD }}\owpengram-desktop-client\out\*.exe
+            D:\TBuild\owpengram-desktop-client\out\Debug\*.exe
+            D:\TBuild\owpengram-desktop-client\out\*.exe
 
       - name: Save Libraries cache.
         if: always() && steps.cache-libs.outputs.cache-hit != 'true'
