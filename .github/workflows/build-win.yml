@@ -32,7 +32,7 @@ jobs:
           path: TBuild\owpengram-desktop-client
           submodules: recursive
 
-      - name: Strip dav1d from CMake files.
+      - name: Strip dav1d & fix VS 2026 CMake generator.
         shell: pwsh
         run: |
           cd "$env:TBUILD\owpengram-desktop-client"
@@ -42,6 +42,13 @@ jobs:
               Write-Host "Cleaning dav1d from $($_.FullName)"
               $lines | Where-Object { $_ -notmatch "dav1d" } | Set-Content $_.FullName
             }
+          }
+          $cfgBat = "Telegram\configure.bat"
+          if (Test-Path $cfgBat) {
+            $bat = Get-Content $cfgBat -Raw
+            $bat = $bat -replace 'cmake\s+-B', 'cmake -G "Visual Studio 18 2026" -B'
+            $bat = $bat -replace 'cmake\.exe\s+-B', 'cmake.exe -G "Visual Studio 18 2026" -B'
+            Set-Content $cfgBat $bat
           }
 
       - name: Restore Libraries cache.
@@ -57,6 +64,8 @@ jobs:
 
       - name: Build OwpenGram via official script.
         shell: pwsh
+        env:
+          OWPENGRAM_BUILD: "0"
         run: |
           cd "$env:TBUILD\owpengram-desktop-client"
           try {
@@ -78,7 +87,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MyTelegram-Windows-x64
-          path: ${{ env.TBUILD }}\owpengram-desktop-client\out\Release\Telegram.exe
+          path: ${{ env.TBUILD }}\owpengram-desktop-client\out\Release\*.exe
 
       - name: Save Libraries cache.
         if: always() && steps.cache-libs.outputs.cache-hit != 'true'
