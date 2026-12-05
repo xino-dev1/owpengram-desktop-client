@@ -32,8 +32,21 @@ jobs:
           path: TBuild\owpengram-desktop-client
           submodules: recursive
 
-      - name: Libraries cache.
-        uses: actions/cache@v4
+      - name: Strip dav1d from CMake files.
+        shell: pwsh
+        run: |
+          cd "$env:TBUILD\owpengram-desktop-client"
+          Get-ChildItem -Recurse -Include "CMakeLists.txt","*.cmake" | ForEach-Object {
+            $lines = Get-Content $_.FullName
+            if ($lines -match "dav1d") {
+              Write-Host "Cleaning dav1d from $($_.FullName)"
+              $lines | Where-Object { $_ -notmatch "dav1d" } | Set-Content $_.FullName
+            }
+          }
+
+      - name: Restore Libraries cache.
+        id: cache-libs
+        uses: actions/cache/restore@v4
         with:
           path: |
             ${{ env.TBUILD }}\Libraries
@@ -66,3 +79,12 @@ jobs:
         with:
           name: MyTelegram-Windows-x64
           path: ${{ env.TBUILD }}\owpengram-desktop-client\out\Release\Telegram.exe
+
+      - name: Save Libraries cache.
+        if: always() && steps.cache-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.TBUILD }}\Libraries
+            ${{ env.TBUILD }}\ThirdParty
+          key: win-rel-d-clean-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
