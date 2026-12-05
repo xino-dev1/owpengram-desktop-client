@@ -35,12 +35,6 @@ jobs:
           restore-keys: |
             win-rel-only-v1-
 
-      - name: Skip Debug libraries in build-windows.ps1.
-        shell: pwsh
-        run: |
-          $f = "$env:TBUILD\owpengram-desktop-client\scripts\build-windows.ps1"
-          (Get-Content $f -Raw) -replace 'win\.bat silent', 'win.bat skip-debug silent' | Set-Content $f -NoNewline
-
       - name: Build OwpenGram via official script.
         shell: pwsh
         run: |
