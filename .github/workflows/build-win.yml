@@ -44,7 +44,7 @@ jobs:
             }
           }
           $ps1 = Get-Content "scripts\build-windows.ps1" -Raw
-          $ps1 = $ps1 -replace '\.\\configure\.bat x64 ', 'cmake -G Ninja -B ..\out -S . -D CMAKE_BUILD_TYPE=$Configuration '
+          $ps1 = $ps1 -replace '\.\\configure\.bat x64 ', 'cmake -G Ninja -B ..\out -S .. -D CMAKE_BUILD_TYPE=$Configuration '
           $ps1 = $ps1 -replace 'msbuild `"[^"]+`" /t:Telegram /p:Configuration=\$Configuration /m /nr:false /v:minimal', 'cmake --build `"$RepoRoot\out`" --target Telegram --config $Configuration'
           Set-Content "scripts\build-windows.ps1" $ps1
 
