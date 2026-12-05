@@ -63,6 +63,7 @@ jobs:
         shell: pwsh
         env:
           OWPENGRAM_BUILD: "0"
+          QT: "6.11.2"
         run: |
           cd "$env:TBUILD\owpengram-desktop-client"
           try {
