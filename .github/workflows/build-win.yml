@@ -54,6 +54,11 @@ jobs:
               Write-Host "=== ERRORS IN $($prepLog.Name) ===" -ForegroundColor Red
               Get-Content $prepLog.FullName | Select-String -Pattern "error|FAILED|fatal" -Context 2,2 | Select-Object -Last 25
             }
+            $cfgLog = Get-ChildItem -Path "logs\configure-*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($cfgLog) {
+              Write-Host "=== $($cfgLog.Name) ===" -ForegroundColor Red
+              Get-Content $cfgLog.FullName -Tail 40
+            }
           }
 
       - name: Upload Telegram.exe artifact.
