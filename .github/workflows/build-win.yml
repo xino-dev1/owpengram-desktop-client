@@ -32,7 +32,7 @@ jobs:
           path: TBuild\owpengram-desktop-client
           submodules: recursive
 
-      - name: Strip dav1d from CMake files.
+      - name: Strip dav1d & switch client build to Ninja.
         shell: pwsh
         run: |
           cd "$env:TBUILD\owpengram-desktop-client"
@@ -43,6 +43,10 @@ jobs:
               $lines | Where-Object { $_ -notmatch "dav1d" } | Set-Content $_.FullName
             }
           }
+          $ps1 = Get-Content "scripts\build-windows.ps1" -Raw
+          $ps1 = $ps1 -replace '\.\\configure\.bat x64 ', '.\configure.bat '
+          $ps1 = $ps1 -replace 'msbuild `"[^"]+`" /t:Telegram /p:Configuration=\$Configuration /m /nr:false /v:minimal', 'cmake --build `"$RepoRoot\out`" --target Telegram --config $Configuration'
+          Set-Content "scripts\build-windows.ps1" $ps1
 
       - name: Restore Libraries cache.
         id: cache-libs
@@ -59,7 +63,7 @@ jobs:
         shell: pwsh
         env:
           OWPENGRAM_BUILD: "0"
-          CMAKE_GENERATOR: "Visual Studio 18 2026"
+          CMAKE_GENERATOR: "Ninja"
         run: |
           cd "$env:TBUILD\owpengram-desktop-client"
           try {
