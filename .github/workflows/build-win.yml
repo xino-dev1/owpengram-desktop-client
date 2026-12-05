@@ -12,15 +12,18 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Free disk space & prepare D:\TBuild.
+      - name: Free disk space & set everything strictly to D:\TBuild.
         shell: pwsh
         run: |
           Remove-Item -Path "C:\Android" -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item -Path "C:\Program Files (x86)\Android" -Recurse -Force -ErrorAction SilentlyContinue
           Remove-Item -Path "C:\ProgramData\Microsoft\VisualStudio\Packages" -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path "D:\TBuild\Libraries" | Out-Null
+          New-Item -ItemType Directory -Force -Path "D:\TBuild\Temp" | Out-Null
           cmd /c "mklink /d $env:GITHUB_WORKSPACE\TBuild D:\TBuild"
           "TBUILD=$env:GITHUB_WORKSPACE\TBuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TEMP=D:\TBuild\Temp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TMP=D:\TBuild\Temp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Get-PSDrive C, D
 
       - name: Clone repository.
@@ -29,24 +32,15 @@ jobs:
           path: TBuild\owpengram-desktop-client
           submodules: recursive
 
-      - name: Disable Debug build of Qt to save disk & time.
-        shell: pwsh
-        run: |
-          $prep = "$env:TBUILD\owpengram-desktop-client\Telegram\build\prepare\prepare.py"
-          $c = Get-Content $prep -Raw
-          $c = $c -replace 'cmake --build \. --config Debug\r?\n', ''
-          $c = $c -replace 'cmake --install \. --config Debug\r?\n', ''
-          Set-Content $prep -Value $c -NoNewline
-
       - name: Libraries cache.
         uses: actions/cache@v4
         with:
           path: |
             ${{ env.TBUILD }}\Libraries
             ${{ env.TBUILD }}\ThirdParty
-          key: win-rel-d-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
+          key: win-rel-d-clean-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
           restore-keys: |
-            win-rel-d-v1-
+            win-rel-d-clean-v1-
 
       - name: Build OwpenGram via official script.
         shell: pwsh
