@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   windows:
-    name: Windows x64 (Fast 12-Min Rebuild)
+    name: Windows x64 (Direct Login Fix)
     runs-on: windows-latest
 
     steps:
@@ -31,14 +31,20 @@ jobs:
           path: TBuild\owpengram-desktop-client
           submodules: recursive
 
-      - name: Patch ServerSelectWidget, hardcode 26.150.18.7:2398 & fix d3dcompiler_47.dll.
+      - name: Patch ServerSelectWidget to skip white screen & go straight to login on 26.150.18.7:2398.
         shell: pwsh
         run: |
           cd "$env:TBUILD\owpengram-desktop-client"
 
-          # 1. Remove auto-join jump in ServerSelectWidget::activate()
+          # 1. Make ServerSelectWidget::activate() apply target server and go straight to QrWidget (which has Phone login button)
           $sel = Get-Content "Telegram\SourceFiles\intro\intro_server_select.cpp" -Raw -Encoding UTF8
-          $sel = $sel -replace 'joinServer\(Owpengram::OfficialServer\(\)\);', '// auto-join disabled'
+          $replacement = @'
+          const auto servers = Owpengram::ListServers();
+          const auto target = servers.empty() ? Owpengram::OfficialServer() : servers.back();
+          Owpengram::ApplyServerToAccount(&account(), target);
+          goNext<QrWidget>();
+          '@
+          $sel = $sel -replace 'joinServer\(Owpengram::OfficialServer\(\)\);', $replacement
           [System.IO.File]::WriteAllText("$PWD\Telegram\SourceFiles\intro\intro_server_select.cpp", $sel, (New-Object System.Text.UTF8Encoding $false))
 
           # 2. Hardcode 26.150.18.7:2398 into owpengram_servers.cpp
@@ -101,7 +107,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: OwpenGram-Windows-x64-Fixed
+          name: OwpenGram-Windows-x64-DirectLogin
           path: |
             D:\TBuild\owpengram-desktop-client\out\Debug\*.exe
             D:\TBuild\owpengram-desktop-client\out\*.exe
