@@ -21,7 +21,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "D:\TBuild\Libraries" | Out-Null
           New-Item -ItemType Directory -Force -Path "D:\TBuild\Temp" | Out-Null
           cmd /c "mklink /d $env:GITHUB_WORKSPACE\TBuild D:\TBuild"
-          "TBUILD=D:\TBuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TBUILD=$env:GITHUB_WORKSPACE\TBuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TEMP=D:\TBuild\Temp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TMP=D:\TBuild\Temp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Get-PSDrive C, D
@@ -35,7 +35,7 @@ jobs:
       - name: Strip dav1d & switch client build to direct CMake + Ninja.
         shell: pwsh
         run: |
-          cd "D:\TBuild\owpengram-desktop-client"
+          cd "$env:TBUILD\owpengram-desktop-client"
           Get-ChildItem -Recurse -Include "CMakeLists.txt","*.cmake" | ForEach-Object {
             $lines = Get-Content $_.FullName
             if ($lines -match "dav1d") {
@@ -59,12 +59,15 @@ jobs:
           restore-keys: |
             win-rel-d-clean-v1-
 
-      - name: Build OwpenGram via official script.
+      - name: Verify cache & build OwpenGram via official script.
         shell: pwsh
         env:
           OWPENGRAM_BUILD: "0"
           QT: "6.11.2"
         run: |
+          if (-not (Test-Path "D:\TBuild\Libraries\win64\local")) {
+            throw "Кэш библиотек не распаковался! Останавливаю, чтобы не ждать 2.5 часа."
+          }
           cd "D:\TBuild\owpengram-desktop-client"
           try {
             powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -ServerHost "26.150.18.7" -ServerPort 2398 -Configuration Debug -NoMonitor
