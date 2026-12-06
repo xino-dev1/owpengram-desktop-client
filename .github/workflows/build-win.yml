@@ -32,26 +32,25 @@ jobs:
           path: TBuild\owpengram-desktop-client
           submodules: recursive
 
-      - name: Strip dav1d, fix d3dcompiler_47.dll & switch client build to Ninja.
+      - name: Strip dav1d, remove broken d3dcompiler copy & switch client build to Ninja.
         shell: pwsh
         run: |
           cd "$env:TBUILD\owpengram-desktop-client"
           Get-ChildItem -Recurse -Include "CMakeLists.txt","*.cmake" | ForEach-Object {
             $lines = Get-Content $_.FullName
+            $changed = $false
             if ($lines -match "dav1d") {
-              Write-Host "Cleaning dav1d from $($_.FullName)"
               $lines = $lines | Where-Object { $_ -notmatch "dav1d" }
+              $changed = $true
             }
             $raw = $lines -join "`n"
             if ($raw -match "d3dcompiler_47\.dll") {
-              Write-Host "Fixing d3dcompiler_47.dll in $($_.FullName)"
-              $raw = $raw -replace 'copy_if_different\s+"[^"]*d3dcompiler_47\.dll"', 'copy_if_different "C:/Windows/System32/d3dcompiler_47.dll"'
+              Write-Host "Patching d3dcompiler_47.dll in $($_.FullName)"
+              $raw = $raw -replace 'COMMAND\s+\$\{CMAKE_COMMAND\}\s+-E\s+copy_if_different[^\r\n]*d3dcompiler_47\.dll[^\r\n]*', 'COMMAND ${CMAKE_COMMAND} -E copy_if_different "C:/Windows/System32/d3dcompiler_47.dll" "$<TARGET_FILE_DIR:Telegram>/d3dcompiler_47.dll"'
+              $changed = $true
             }
-            Set-Content $_.FullName $raw
+            if ($changed) { Set-Content $_.FullName $raw }
           }
-          New-Item -ItemType Directory -Force -Path "out\Debug" | Out-Null
-          Copy-Item "C:\Windows\System32\d3dcompiler_47.dll" "out\d3dcompiler_47.dll" -Force -ErrorAction SilentlyContinue
-          Copy-Item "C:\Windows\System32\d3dcompiler_47.dll" "out\Debug\d3dcompiler_47.dll" -Force -ErrorAction SilentlyContinue
 
           $ps1 = Get-Content "scripts\build-windows.ps1" -Raw
           $ps1 = $ps1 -replace '\.\\configure\.bat x64 ', 'cmake -G Ninja -B ..\out -S .. -D CMAKE_BUILD_TYPE=$Configuration -D CMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF '
@@ -86,9 +85,11 @@ jobs:
           QT: "6.11.2"
         run: |
           if (-not (Test-Path "D:\TBuild\Libraries\win64\local")) {
-            throw "Кэш библиотек не распаковался! Останавливаю, чтобы не ждать 2.5 часа."
+            throw "Кэш библиотек не распаковался!"
           }
           cd "D:\TBuild\owpengram-desktop-client"
+          Copy-Item "C:\Windows\System32\d3dcompiler_47.dll" "out\d3dcompiler_47.dll" -Force -ErrorAction SilentlyContinue
+          Copy-Item "C:\Windows\System32\d3dcompiler_47.dll" "out\Debug\d3dcompiler_47.dll" -Force -ErrorAction SilentlyContinue
           try {
             powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -ServerHost "26.150.18.7" -ServerPort 2398 -Configuration Debug -NoMonitor
           } finally {
@@ -99,14 +100,6 @@ jobs:
             }
           }
 
-      - name: Save Build Object cache (out).
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ${{ env.TBUILD }}\owpengram-desktop-client\out
-          key: win-debug-out-v1-${{ github.sha }}
-
       - name: Upload Telegram.exe artifact.
         if: always()
         uses: actions/upload-artifact@v4
@@ -115,12 +108,3 @@ jobs:
           path: |
             D:\TBuild\owpengram-desktop-client\out\Debug\*.exe
             D:\TBuild\owpengram-desktop-client\out\*.exe
-
-      - name: Save Libraries cache.
-        if: always() && steps.cache-libs.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ${{ env.TBUILD }}\Libraries
-            ${{ env.TBUILD }}\ThirdParty
-          key: win-rel-d-clean-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
