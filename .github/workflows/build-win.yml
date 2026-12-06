@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   windows:
-    name: Windows x64 (Release)
+    name: Windows x64 (Fast 12-Min Rebuild)
     runs-on: windows-latest
 
     steps:
@@ -24,7 +24,6 @@ jobs:
           "TBUILD=$env:GITHUB_WORKSPACE\TBuild" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TEMP=D:\TBuild\Temp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TMP=D:\TBuild\Temp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Get-PSDrive C, D
 
       - name: Clone repository.
         uses: actions/checkout@v4
@@ -32,12 +31,12 @@ jobs:
           path: TBuild\owpengram-desktop-client
           submodules: recursive
 
-      - name: Patch ServerSelectWidget, hardcode 26.150.18.7:2398 & configure Release.
+      - name: Patch ServerSelectWidget, hardcode 26.150.18.7:2398 & fix d3dcompiler_47.dll.
         shell: pwsh
         run: |
           cd "$env:TBUILD\owpengram-desktop-client"
 
-          # 1. Remove auto-join jump in ServerSelectWidget::activate() so server list stays open
+          # 1. Remove auto-join jump in ServerSelectWidget::activate()
           $sel = Get-Content "Telegram\SourceFiles\intro\intro_server_select.cpp" -Raw -Encoding UTF8
           $sel = $sel -replace 'joinServer\(Owpengram::OfficialServer\(\)\);', '// auto-join disabled'
           [System.IO.File]::WriteAllText("$PWD\Telegram\SourceFiles\intro\intro_server_select.cpp", $sel, (New-Object System.Text.UTF8Encoding $false))
@@ -69,29 +68,27 @@ jobs:
           $ps1 = $ps1 -replace 'msbuild `"[^"]+`" /t:Telegram /p:Configuration=\$Configuration /m /nr:false /v:minimal', 'cmake --build `"$RepoRoot\out`" --target Telegram --config $Configuration'
           Set-Content "scripts\build-windows.ps1" $ps1
 
-      - name: Restore Libraries cache.
-        id: cache-libs
+      - name: Restore Build Object cache (out).
+        id: cache-out
         uses: actions/cache/restore@v4
         with:
           path: |
-            ${{ env.TBUILD }}\Libraries
-            ${{ env.TBUILD }}\ThirdParty
-          key: win-rel-d-clean-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
+            ${{ env.TBUILD }}\owpengram-desktop-client\out
+          key: win-debug-out-v1-${{ github.sha }}
           restore-keys: |
-            win-rel-d-clean-v1-
+            win-debug-out-v1-
 
-      - name: Verify cache & build OwpenGram Release.
+      - name: Build OwpenGram via official script.
         shell: pwsh
         env:
           OWPENGRAM_BUILD: "0"
           QT: "6.11.2"
         run: |
-          if (-not (Test-Path "D:\TBuild\Libraries\win64\local")) {
-            throw "Кэш библиотек не распаковался!"
-          }
           cd "D:\TBuild\owpengram-desktop-client"
+          Copy-Item "C:\Windows\System32\d3dcompiler_47.dll" "out\d3dcompiler_47.dll" -Force -ErrorAction SilentlyContinue
+          Copy-Item "C:\Windows\System32\d3dcompiler_47.dll" "out\Debug\d3dcompiler_47.dll" -Force -ErrorAction SilentlyContinue
           try {
-            powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -ServerHost "26.150.18.7" -ServerPort 2398 -Configuration Release -NoMonitor
+            powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1 -ServerHost "26.150.18.7" -ServerPort 2398 -Configuration Debug -NoMonitor
           } finally {
             $buildLog = Get-ChildItem -Path "logs\build-20*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
             if ($buildLog) {
@@ -104,7 +101,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: OwpenGram-Windows-x64-Release
+          name: OwpenGram-Windows-x64-Fixed
           path: |
-            D:\TBuild\owpengram-desktop-client\out\Release\*.exe
+            D:\TBuild\owpengram-desktop-client\out\Debug\*.exe
             D:\TBuild\owpengram-desktop-client\out\*.exe
