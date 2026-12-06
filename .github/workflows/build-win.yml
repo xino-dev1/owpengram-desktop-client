@@ -32,7 +32,7 @@ jobs:
           path: TBuild\owpengram-desktop-client
           submodules: recursive
 
-      - name: Strip dav1d & switch client build to direct CMake + Ninja.
+      - name: Strip dav1d, fix d3dcompiler_47.dll & switch client build to Ninja.
         shell: pwsh
         run: |
           cd "$env:TBUILD\owpengram-desktop-client"
@@ -40,9 +40,19 @@ jobs:
             $lines = Get-Content $_.FullName
             if ($lines -match "dav1d") {
               Write-Host "Cleaning dav1d from $($_.FullName)"
-              $lines | Where-Object { $_ -notmatch "dav1d" } | Set-Content $_.FullName
+              $lines = $lines | Where-Object { $_ -notmatch "dav1d" }
             }
+            $raw = $lines -join "`n"
+            if ($raw -match "d3dcompiler_47\.dll") {
+              Write-Host "Fixing d3dcompiler_47.dll in $($_.FullName)"
+              $raw = $raw -replace 'copy_if_different\s+"[^"]*d3dcompiler_47\.dll"', 'copy_if_different "C:/Windows/System32/d3dcompiler_47.dll"'
+            }
+            Set-Content $_.FullName $raw
           }
+          New-Item -ItemType Directory -Force -Path "out\Debug" | Out-Null
+          Copy-Item "C:\Windows\System32\d3dcompiler_47.dll" "out\d3dcompiler_47.dll" -Force -ErrorAction SilentlyContinue
+          Copy-Item "C:\Windows\System32\d3dcompiler_47.dll" "out\Debug\d3dcompiler_47.dll" -Force -ErrorAction SilentlyContinue
+
           $ps1 = Get-Content "scripts\build-windows.ps1" -Raw
           $ps1 = $ps1 -replace '\.\\configure\.bat x64 ', 'cmake -G Ninja -B ..\out -S .. -D CMAKE_BUILD_TYPE=$Configuration -D CMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF '
           $ps1 = $ps1 -replace 'msbuild `"[^"]+`" /t:Telegram /p:Configuration=\$Configuration /m /nr:false /v:minimal', 'cmake --build `"$RepoRoot\out`" --target Telegram --config $Configuration'
@@ -58,6 +68,16 @@ jobs:
           key: win-rel-d-clean-v1-${{ hashFiles('Telegram/build/prepare/prepare.py') }}
           restore-keys: |
             win-rel-d-clean-v1-
+
+      - name: Restore Build Object cache (out).
+        id: cache-out
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.TBUILD }}\owpengram-desktop-client\out
+          key: win-debug-out-v1-${{ github.sha }}
+          restore-keys: |
+            win-debug-out-v1-
 
       - name: Verify cache & build OwpenGram via official script.
         shell: pwsh
@@ -79,7 +99,16 @@ jobs:
             }
           }
 
+      - name: Save Build Object cache (out).
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.TBUILD }}\owpengram-desktop-client\out
+          key: win-debug-out-v1-${{ github.sha }}
+
       - name: Upload Telegram.exe artifact.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: MyTelegram-Windows-x64
